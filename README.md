@@ -12,6 +12,10 @@ npx serve .          # or: python -m http.server 8000
 
 Internal links (`/services/…`, `/care-plans/`, …) point to the approved Site Map URLs. Those pages are not part of this task, so they return 404 locally.
 
+## v3 concept
+
+`v3/index.html` is an experimental, WebGL-led version ("Leave a light on"). Serve the project folder (ES modules don't load from `file://`) and open `/v3/`. Details in `docs/PROGRESS.md`.
+
 ## Structure
 
 ```text
