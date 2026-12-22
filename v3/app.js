@@ -217,6 +217,17 @@ function sceneValue() {
   return scrollY < 10 ? 0 : +sceneEls[sceneEls.length - 1].dataset.scene;
 }
 
+/* ---------- Page colour: one flat pastel per chapter, crossfaded on scroll ---------- */
+const PAGE = ["#f8f3ec", "#f5e3e1", "#ebe5f4", "#f7efd6", "#e1efe6", "#e2ebf3", "#f8e4d6", "#f8f3ec"]
+  .map((h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16)));
+let pageKey = "";
+function paintPage(scene) {
+  const a = Math.floor(scene), b = Math.min(PAGE.length - 1, a + 1), f = scene - a;
+  const c = PAGE[a].map((v, k) => Math.round(lerp(v, PAGE[b][k], f)));
+  const key = c.join(",");
+  if (key !== pageKey) { pageKey = key; document.documentElement.style.setProperty("--page", `rgb(${key})`); }
+}
+
 /* ---------- Main loop: scroll-linked effects ---------- */
 let lastY = scrollY;
 function frame() {
@@ -224,6 +235,7 @@ function frame() {
   HC.velocity = lerp(HC.velocity, y - lastY, 0.15);
   lastY = y;
   HC.scene = sceneValue();
+  paintPage(HC.scene);
 
   // manifesto words
   if (lightWords.length && !reduced) {

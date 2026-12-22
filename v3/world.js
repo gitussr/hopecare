@@ -2,7 +2,8 @@
    One field of ~18k points of light that changes shape as the story moves:
    0 the word "hope" · 1 three roads meeting at one door · 2 an orbit of six services around one care manager
    3 a house with a lit window · 4 a clock that shows Kolkata time · 5 a globe facing Kolkata · 6 a flame.
-   Shapes are generated here (no models, no network), morphed on the GPU, pushed by the cursor. */
+   Shapes are generated here (no models, no network), morphed on the GPU, pushed by the cursor.
+   Drawn as pastel confetti with normal blending (additive light vanishes on the light paper background). */
 
 import * as THREE from "../assets/js/vendor/three.module.min.js";
 
@@ -62,11 +63,11 @@ async function start() {
     return { pts, meta };
   }
 
-  /* ---------- 0 · "hope" in Lora italic ---------- */
-  try { await Promise.race([document.fonts.load('italic 400 200px "Lora"'), new Promise((r) => setTimeout(r, 1500))]); } catch {}
+  /* ---------- 0 · "hope" in Newsreader italic ---------- */
+  try { await Promise.race([document.fonts.load('italic 400 200px "Newsreader"'), new Promise((r) => setTimeout(r, 1500))]); } catch {}
   const word = sampleCanvas((g, W, H) => {
     g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle";
-    g.font = `italic 400 ${H * 0.82}px Lora, Georgia, serif`;
+    g.font = `italic 400 ${H * 0.82}px Newsreader, Georgia, serif`;
     g.fillText("hope", W / 2, H * 0.5);
   }, 1100, 420, 5.2, 2);
   const S0 = makeShape((i) => {
@@ -283,12 +284,17 @@ async function start() {
       float size = (0.6 + aRand.z * aRand.z * 2.6 + warm * 1.1) * uSize;
       gl_PointSize = size * uPixel * (7.0 / -mv.z) * (1.0 + push * 1.5);
 
-      vec3 lilac = mix(vec3(0.80, 0.73, 0.95), vec3(0.55, 0.40, 0.85), aRand.y);
-      vec3 lamp  = mix(vec3(1.0, 0.86, 0.6), vec3(1.0, 0.46, 0.30), aRand.y * aRand.y);
-      vColor = mix(lilac, lamp, smoothstep(0.1, 0.9, warm));
-      vColor = mix(vColor, vec3(1.0, 0.97, 0.9), push * 0.6);
-      float tw = 0.75 + 0.25 * sin(t * (1.0 + aRand.x * 3.0) + aRand.y * 6.28);
-      vAlpha = (0.35 + warm * 0.55) * tw * uAlpha * (0.4 + 0.6 * e);
+      // pastel confetti on paper: cool = lavender / sky / mint, warm = blush / peach / butter
+      vec3 lav = vec3(0.62, 0.50, 0.93), sky = vec3(0.40, 0.66, 0.94), mint = vec3(0.32, 0.76, 0.62);
+      vec3 blush = vec3(0.93, 0.42, 0.62), peach = vec3(1.0, 0.58, 0.42), butter = vec3(0.98, 0.76, 0.28);
+      vec3 cool = aRand.y < 0.5 ? mix(lav, sky, aRand.y * 2.0) : mix(sky, mint, aRand.y * 2.0 - 1.0);
+      vec3 lamp = aRand.y < 0.5 ? mix(blush, peach, aRand.y * 2.0) : mix(peach, butter, aRand.y * 2.0 - 1.0);
+      // hue drifts slowly through the palette so the field never sits still
+      cool = mix(cool, mix(lav, mint, 0.5 + 0.5 * sin(t * 0.25 + p.x * 0.8)), 0.25);
+      vColor = mix(cool, lamp, smoothstep(0.1, 0.9, warm));
+      vColor = mix(vColor, blush, push * 0.7);
+      float tw = 0.8 + 0.2 * sin(t * (1.0 + aRand.x * 3.0) + aRand.y * 6.28);
+      vAlpha = (0.42 + warm * 0.45) * tw * uAlpha * (0.4 + 0.6 * e);
     }`;
 
   const fragmentShader = /* glsl */ `
@@ -296,11 +302,11 @@ async function start() {
     void main() {
       vec2 c = gl_PointCoord - 0.5; float d = length(c);
       if (d > 0.5) discard;
-      float a = pow(1.0 - d * 2.0, 1.8);
-      gl_FragColor = vec4(vColor * (0.6 + a), a * vAlpha);
+      float a = smoothstep(0.5, 0.15, d);
+      gl_FragColor = vec4(vColor, a * vAlpha);
     }`;
 
-  const mat = new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const mat = new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, transparent: true, depthWrite: false, blending: THREE.NormalBlending });
   const points = new THREE.Points(geo, mat);
   const group = new THREE.Group();
   group.add(points);
@@ -310,8 +316,10 @@ async function start() {
   const SN = small ? 500 : 1200;
   const sp = new Float32Array(SN * 3);
   for (let i = 0; i < SN; i++) { sp[i * 3] = rnd(-30, 30); sp[i * 3 + 1] = rnd(-40, 20); sp[i * 3 + 2] = rnd(-30, -8); }
-  const sgeo = new THREE.BufferGeometry(); sgeo.setAttribute("position", new THREE.BufferAttribute(sp, 3));
-  const stars = new THREE.Points(sgeo, new THREE.PointsMaterial({ color: 0xcdbbe9, size: 0.06, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const sc = new Float32Array(SN * 3), pal = [0xb49cf0, 0xf28fb4, 0x7fd6b4, 0x8fbff2, 0xffb08f, 0xf5cf6a].map((h) => new THREE.Color(h));
+  for (let i = 0; i < SN; i++) { const c = pal[i % pal.length]; sc[i * 3] = c.r; sc[i * 3 + 1] = c.g; sc[i * 3 + 2] = c.b; }
+  const sgeo = new THREE.BufferGeometry(); sgeo.setAttribute("position", new THREE.BufferAttribute(sp, 3)); sgeo.setAttribute("color", new THREE.BufferAttribute(sc, 3));
+  const stars = new THREE.Points(sgeo, new THREE.PointsMaterial({ vertexColors: true, size: 0.09, transparent: true, opacity: 0.6, depthWrite: false }));
   scene.add(stars);
 
   /* ---------- layout per scene (x/y as a share of the half-view, scale, alpha) ---------- */
